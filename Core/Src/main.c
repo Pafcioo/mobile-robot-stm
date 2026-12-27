@@ -27,6 +27,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "uart_msg.h"
+#include "motor.h"
 #include <stdio.h>
 /* USER CODE END Includes */
 
@@ -52,12 +53,19 @@ UartMsg esp;
 UartMsg stlink;
 char text[UART_MSG_MAX_LEN+1];
 
-//PWM variables
-uint16_t PWMChannel_motor = 0;
-float PWMvalue_motor = 0.0f;
+Motor motor_left = {
+    .PWMvalue_motor_debug = 0,
+    .PWMValue_motor = 0.0f,
+    .PWMChannel_motor = TIM_CHANNEL_1,
+    .PWM_timeout = 100
+};
 
-int16_t PWMvalue_motor1_debug = 0;
-int16_t PWMvalue_motor2_debug = 0;
+Motor motor_right = {
+    .PWMvalue_motor_debug = 0,
+    .PWMValue_motor = 0.0f,
+    .PWMChannel_motor = TIM_CHANNEL_2,
+    .PWM_timeout = 100
+};
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -138,21 +146,8 @@ int main(void)
   {
     if(UartMsg_Read(&stlink, text, sizeof(text)))
     {
-      if(sscanf(text, "PWM=%f", &PWMvalue_motor) == 1)
-      {
-        if(PWMvalue_motor>=-100.0f && PWMvalue_motor<=100.0f)
-        {
-          HAL_GPIO_WritePin(MOTOR_IN1_GPIO_Port, MOTOR_IN1_Pin, PWMvalue_motor > 0 ? GPIO_PIN_SET : GPIO_PIN_RESET);
-          HAL_GPIO_WritePin(MOTOR_IN2_GPIO_Port, MOTOR_IN2_Pin, PWMvalue_motor < 0 ? GPIO_PIN_SET : GPIO_PIN_RESET);
-          __HAL_TIM_SET_COMPARE(&htim3,TIM_CHANNEL_1,PWMvalue_motor < 0 ? PWMvalue_motor*(-10) : PWMvalue_motor*10); // Change the PWM value
-          PWMvalue_motor1_debug = __HAL_TIM_GET_COMPARE(&htim3,TIM_CHANNEL_1); // For debugging purposes
-
-          HAL_GPIO_WritePin(MOTOR_IN3_GPIO_Port, MOTOR_IN3_Pin, PWMvalue_motor > 0 ? GPIO_PIN_SET : GPIO_PIN_RESET);
-          HAL_GPIO_WritePin(MOTOR_IN4_GPIO_Port, MOTOR_IN4_Pin, PWMvalue_motor < 0 ? GPIO_PIN_SET : GPIO_PIN_RESET);
-          __HAL_TIM_SET_COMPARE(&htim3,TIM_CHANNEL_2,PWMvalue_motor < 0 ? PWMvalue_motor*(-10) : PWMvalue_motor*10); // Change the PWM value
-          PWMvalue_motor2_debug = __HAL_TIM_GET_COMPARE(&htim3,TIM_CHANNEL_2); // For debugging purposes
-        }
-      }
+      Set_Motor_Speed(&htim3, &motor_left, text);
+      Set_Motor_Speed(&htim3, &motor_right, text);
     }
     // if(UartMsg_Read(&esp, text, sizeof(text)))
     // {
