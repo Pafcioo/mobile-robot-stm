@@ -19,6 +19,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "eth.h"
+#include "i2c.h"
 #include "tim.h"
 #include "usart.h"
 #include "usb_otg.h"
@@ -28,6 +29,7 @@
 /* USER CODE BEGIN Includes */
 #include "uart_msg.h"
 #include "motor.h"
+#include "vl53l0x_api.h"
 #include <stdio.h>
 /* USER CODE END Includes */
 
@@ -66,6 +68,12 @@ Motor motor_right = {
     .PWMChannel_motor = TIM_CHANNEL_2,
     .PWM_timeout = 100
 };
+
+VL53L0X_Dev_t distance_sensor;
+VL53L0X_Error distance_sensor_init_status;
+uint16_t range_mm;
+VL53L0X_Error ranging_status;
+uint8_t range_status;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -93,6 +101,39 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
     UartMsg_ErrorCallback(&esp, huart);
     UartMsg_ErrorCallback(&stlink, huart);
+}
+
+VL53L0X_Error sensor_init(void)
+{
+  VL53L0X_Error Status = VL53L0X_ERROR_NONE;
+  uint32_t refSpadCount;
+  uint8_t isApertureSpads;
+  uint8_t VhvSettings;
+  uint8_t PhaseCal;
+  Status = VL53L0X_DataInit(&distance_sensor);
+  if(Status == VL53L0X_ERROR_NONE)
+  {
+    Status = VL53L0X_StaticInit(&distance_sensor);
+  }
+  if(Status == VL53L0X_ERROR_NONE)
+  {
+    Status = VL53L0X_PerformRefCalibration(&distance_sensor,
+            &VhvSettings, &PhaseCal);
+  }
+  if(Status == VL53L0X_ERROR_NONE)
+  {
+    Status = VL53L0X_PerformRefSpadManagement(&distance_sensor,
+        		&refSpadCount, &isApertureSpads);
+  }
+  if(Status == VL53L0X_ERROR_NONE)
+  {
+    Status = VL53L0X_SetDeviceMode(&distance_sensor, VL53L0X_DEVICEMODE_CONTINUOUS_RANGING);
+  }
+  if(Status == VL53L0X_ERROR_NONE)
+  {
+    Status = VL53L0X_StartMeasurement(&distance_sensor);
+  }
+  return Status;
 }
 /* USER CODE END 0 */
 
@@ -133,11 +174,15 @@ int main(void)
   MX_USB_OTG_FS_PCD_Init();
   MX_USART6_UART_Init();
   MX_TIM3_Init();
+  MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
   UartMsg_Init(&esp, &huart6);
   UartMsg_Init(&stlink, &huart3);
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2);
+  distance_sensor.I2cDevAddr = 0x52;
+  distance_sensor_init_status = sensor_init();
+  VL53L0X_RangingMeasurementData_t RangingMeasurementData;
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -148,6 +193,19 @@ int main(void)
     {
       Set_Motor_Speed(&htim3, &motor_left, text);
       Set_Motor_Speed(&htim3, &motor_right, text);
+    }
+    if(distance_sensor_init_status == VL53L0X_ERROR_NONE)
+    {
+      ranging_status = VL53L0X_PerformSingleRangingMeasurement(&distance_sensor,
+                  &RangingMeasurementData);
+      if(ranging_status == VL53L0X_ERROR_NONE)
+      {
+        range_status = RangingMeasurementData.RangeStatus;
+        if(range_status == 0)
+        {
+          range_mm = RangingMeasurementData.RangeMilliMeter;
+        }
+      }
     }
     // if(UartMsg_Read(&esp, text, sizeof(text)))
     // {
