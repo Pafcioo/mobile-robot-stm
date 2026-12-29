@@ -66,6 +66,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Drivers/VL53L0X/Inc/vl53l0x_tuning.h
     Drivers/VL53L0X/Inc/vl53l0x_types.h
     Drivers/VL53L0X/Src/vl53l0x_platform.c
+    Core/Src/distance_sensor.c
 )
 
 # Add include paths
