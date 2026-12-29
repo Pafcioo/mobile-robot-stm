@@ -46,11 +46,32 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
     Core/Src/uart_msg.c
+    Core/Src/motor.c
+    Drivers/VL53L0X/Src/vl53l0x_api.c
+    Drivers/VL53L0X/Src/vl53l0x_api_calibration.c
+    Drivers/VL53L0X/Src/vl53l0x_api_core.c
+    Drivers/VL53L0X/Src/vl53l0x_api_ranging.c
+    Drivers/VL53L0X/Src/vl53l0x_api_strings.c
+    Drivers/VL53L0X/Inc/vl53l0x_api.h
+    Drivers/VL53L0X/Inc/vl53l0x_api_calibration.h
+    Drivers/VL53L0X/Inc/vl53l0x_api_core.h
+    Drivers/VL53L0X/Inc/vl53l0x_api_ranging.h
+    Drivers/VL53L0X/Inc/vl53l0x_api_strings.h
+    Drivers/VL53L0X/Inc/vl53l0x_def.h
+    Drivers/VL53L0X/Inc/vl53l0x_device.h
+    Drivers/VL53L0X/Inc/vl53l0x_i2c_platform.h
+    Drivers/VL53L0X/Inc/vl53l0x_interrupt_threshold_settings.h
+    Drivers/VL53L0X/Inc/vl53l0x_platform.h
+    Drivers/VL53L0X/Inc/vl53l0x_platform_log.h
+    Drivers/VL53L0X/Inc/vl53l0x_tuning.h
+    Drivers/VL53L0X/Inc/vl53l0x_types.h
+    Drivers/VL53L0X/Src/vl53l0x_platform.c
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
+    Drivers/VL53L0X/Inc
 )
 
 # Add project symbols (macros)
@@ -64,6 +85,9 @@ list(REMOVE_ITEM CMAKE_C_IMPLICIT_LINK_LIBRARIES ob)
 # Add linked libraries
 target_link_libraries(${CMAKE_PROJECT_NAME}
     stm32cubemx
-
     # Add user defined libraries
+)
+
+target_link_options(${CMAKE_PROJECT_NAME} PRIVATE
+    -Wl,-u,_scanf_float
 )

@@ -19,6 +19,8 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "eth.h"
+#include "i2c.h"
+#include "tim.h"
 #include "usart.h"
 #include "usb_otg.h"
 #include "gpio.h"
@@ -26,6 +28,8 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "uart_msg.h"
+#include "motor.h"
+#include "vl53l0x_api.h"
 #include <stdio.h>
 /* USER CODE END Includes */
 
@@ -50,6 +54,26 @@
 UartMsg esp;
 UartMsg stlink;
 char text[UART_MSG_MAX_LEN+1];
+
+Motor motor_left = {
+    .PWMvalue_motor_debug = 0,
+    .PWMValue_motor = 0.0f,
+    .PWMChannel_motor = TIM_CHANNEL_1,
+    .PWM_timeout = 100
+};
+
+Motor motor_right = {
+    .PWMvalue_motor_debug = 0,
+    .PWMValue_motor = 0.0f,
+    .PWMChannel_motor = TIM_CHANNEL_2,
+    .PWM_timeout = 100
+};
+
+VL53L0X_Dev_t distance_sensor;
+VL53L0X_Error distance_sensor_init_status;
+uint16_t range_mm;
+VL53L0X_Error ranging_status;
+VL53L0X_RangingMeasurementData_t RangingMeasurementData;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -67,10 +91,75 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
     UartMsg_RxCpltCallback(&stlink, huart);
 }
 
+void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
+{
+    UartMsg_TxCpltCallback(&esp, huart);
+    UartMsg_TxCpltCallback(&stlink, huart);
+}
+
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
     UartMsg_ErrorCallback(&esp, huart);
     UartMsg_ErrorCallback(&stlink, huart);
+}
+
+VL53L0X_Error sensor_init(void)
+{
+  VL53L0X_Error Status = VL53L0X_ERROR_NONE;
+  uint32_t refSpadCount;
+  uint8_t isApertureSpads;
+  uint8_t VhvSettings;
+  uint8_t PhaseCal;
+  Status = VL53L0X_DataInit(&distance_sensor);
+  if(Status == VL53L0X_ERROR_NONE)
+  {
+    Status = VL53L0X_StaticInit(&distance_sensor);
+  }
+  if(Status == VL53L0X_ERROR_NONE)
+  {
+    Status = VL53L0X_PerformRefCalibration(&distance_sensor,
+            &VhvSettings, &PhaseCal);
+  }
+  if(Status == VL53L0X_ERROR_NONE)
+  {
+    Status = VL53L0X_PerformRefSpadManagement(&distance_sensor,
+        		&refSpadCount, &isApertureSpads);
+  }
+  if(Status == VL53L0X_ERROR_NONE)
+  {
+    Status = VL53L0X_SetDeviceMode(&distance_sensor, VL53L0X_DEVICEMODE_CONTINUOUS_RANGING);
+  }
+  if(Status == VL53L0X_ERROR_NONE)
+  {
+    Status = VL53L0X_StartMeasurement(&distance_sensor);
+  }
+  return Status;
+}
+
+VL53L0X_Error continuous_measure(void)
+{
+  VL53L0X_Error Status = VL53L0X_ERROR_NONE;
+  if(distance_sensor_init_status == VL53L0X_ERROR_NONE)
+  {
+    uint8_t data_ready = 0;
+    Status = VL53L0X_GetMeasurementDataReady(&distance_sensor, &data_ready);
+    if(Status == VL53L0X_ERROR_NONE && data_ready==1)
+    {
+      Status = VL53L0X_GetRangingMeasurementData(&distance_sensor,
+        &RangingMeasurementData);
+      if(Status == VL53L0X_ERROR_NONE){
+        if(RangingMeasurementData.RangeStatus == 0)
+        {
+          range_mm = RangingMeasurementData.RangeMilliMeter;
+        }
+        Status = VL53L0X_ClearInterruptMask(&distance_sensor, VL53L0X_REG_SYSTEM_INTERRUPT_GPIO_NEW_SAMPLE_READY);
+      }
+    }
+  }
+  else{
+    return VL53L0X_ERROR_CONTROL_INTERFACE;
+  }
+  return Status;
 }
 /* USER CODE END 0 */
 
@@ -110,9 +199,16 @@ int main(void)
   MX_USART3_UART_Init();
   MX_USB_OTG_FS_PCD_Init();
   MX_USART6_UART_Init();
+  MX_TIM3_Init();
+  MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
   UartMsg_Init(&esp, &huart6);
   UartMsg_Init(&stlink, &huart3);
+  HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
+  HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2);
+  distance_sensor.I2cDevAddr = 0x52;
+  distance_sensor_init_status = sensor_init();
+  
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -121,12 +217,14 @@ int main(void)
   {
     if(UartMsg_Read(&stlink, text, sizeof(text)))
     {
-      UartMsg_Send(&esp, text);
+      Set_Motor_Speed(&htim3, &motor_left, text);
+      Set_Motor_Speed(&htim3, &motor_right, text);
     }
-    if(UartMsg_Read(&esp, text, sizeof(text)))
-    {
-      UartMsg_Send(&stlink, text);
-    }
+    ranging_status = continuous_measure();
+    // if(UartMsg_Read(&esp, text, sizeof(text)))
+    // {
+    //   UartMsg_Send(&stlink, text);
+    // }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
