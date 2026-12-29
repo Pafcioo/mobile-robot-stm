@@ -37,8 +37,8 @@ void Set_Motor_Speed(TIM_HandleTypeDef* htim, Motor* motor, const char* text)
     }
 
     motor->PWMValue_motor = pwm_value;
-    HAL_GPIO_WritePin(in1_port, in1_pin, pwm_value > 0.0f ? GPIO_PIN_SET : GPIO_PIN_RESET);
-    HAL_GPIO_WritePin(in2_port, in2_pin, pwm_value < 0.0f ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(in1_port, in1_pin, pwm_value < 0.0f ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(in2_port, in2_pin, pwm_value > 0.0f ? GPIO_PIN_SET : GPIO_PIN_RESET);
 
     period = __HAL_TIM_GET_AUTORELOAD(htim);
     compare = (uint32_t)((pwm_value < 0.0f ? -pwm_value : pwm_value) *
