@@ -14,13 +14,10 @@ typedef struct Logger {
     uint32_t data[LOGGER_SIZE];
 } Logger;
 
-void Logger_Init(Logger* logger, UART_HandleTypeDef* huart);
+void logger_init(Logger* logger, UART_HandleTypeDef* huart);
 
 void logger_log_data(Logger* logger, const uint32_t dataToLog);
-// void logDataCircular(Logger* self, const uint32_t dataToLog);
 
+bool logger_stream_json(Logger *logger);
 
-// bool uart_send_string(UART_HandleTypeDef *huart, const char *str);
-bool logger_stream_json(Logger *self);
-
-void logger_reset(Logger* self);
+void logger_reset(Logger* logger);

@@ -1,7 +1,7 @@
 #include "logger.h"
 #include <stdint.h>
 
-void Logger_Init(Logger* logger, UART_HandleTypeDef* huart) {
+void logger_init(Logger* logger, UART_HandleTypeDef* huart) {
     if (logger == NULL || logger == NULL) {
         return;
     }
@@ -16,13 +16,6 @@ void logger_log_data(Logger* logger, const uint32_t dataToLog) {
         logger->head++;
     }
 }
-
-/*
-static void logDataCircular(Logger* self, const uint32_t dataToLog) {
-    self->data[self->head] = dataToLog;
-    self->head = (self->head + 1) % LOG_BUFFER_SIZE;
-}
-*/
 
 static bool uart_send_string(UART_HandleTypeDef *huart, const char *str) {
     size_t len = strlen(str);
