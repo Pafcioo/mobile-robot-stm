@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "cmsis_os.h"
 #include "eth.h"
 #include "i2c.h"
 #include "tim.h"
@@ -29,7 +30,7 @@
 /* USER CODE BEGIN Includes */
 #include "uart_msg.h"
 #include "motor.h"
-#include "vl53l0x_api.h"
+#include "distance_sensor.h"
 #include <stdio.h>
 /* USER CODE END Includes */
 
@@ -53,7 +54,6 @@
 /* USER CODE BEGIN PV */
 UartMsg esp;
 UartMsg stlink;
-char text[UART_MSG_MAX_LEN+1];
 
 Motor motor_left = {
     .PWMvalue_motor_debug = 0,
@@ -68,17 +68,12 @@ Motor motor_right = {
     .PWMChannel_motor = TIM_CHANNEL_2,
     .PWM_timeout = 100
 };
-
-VL53L0X_Dev_t distance_sensor;
-VL53L0X_Error distance_sensor_init_status;
-uint16_t range_mm;
-VL53L0X_Error ranging_status;
-VL53L0X_RangingMeasurementData_t RangingMeasurementData;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MPU_Config(void);
+void MX_FREERTOS_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -103,64 +98,6 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
     UartMsg_ErrorCallback(&stlink, huart);
 }
 
-VL53L0X_Error sensor_init(void)
-{
-  VL53L0X_Error Status = VL53L0X_ERROR_NONE;
-  uint32_t refSpadCount;
-  uint8_t isApertureSpads;
-  uint8_t VhvSettings;
-  uint8_t PhaseCal;
-  Status = VL53L0X_DataInit(&distance_sensor);
-  if(Status == VL53L0X_ERROR_NONE)
-  {
-    Status = VL53L0X_StaticInit(&distance_sensor);
-  }
-  if(Status == VL53L0X_ERROR_NONE)
-  {
-    Status = VL53L0X_PerformRefCalibration(&distance_sensor,
-            &VhvSettings, &PhaseCal);
-  }
-  if(Status == VL53L0X_ERROR_NONE)
-  {
-    Status = VL53L0X_PerformRefSpadManagement(&distance_sensor,
-        		&refSpadCount, &isApertureSpads);
-  }
-  if(Status == VL53L0X_ERROR_NONE)
-  {
-    Status = VL53L0X_SetDeviceMode(&distance_sensor, VL53L0X_DEVICEMODE_CONTINUOUS_RANGING);
-  }
-  if(Status == VL53L0X_ERROR_NONE)
-  {
-    Status = VL53L0X_StartMeasurement(&distance_sensor);
-  }
-  return Status;
-}
-
-VL53L0X_Error continuous_measure(void)
-{
-  VL53L0X_Error Status = VL53L0X_ERROR_NONE;
-  if(distance_sensor_init_status == VL53L0X_ERROR_NONE)
-  {
-    uint8_t data_ready = 0;
-    Status = VL53L0X_GetMeasurementDataReady(&distance_sensor, &data_ready);
-    if(Status == VL53L0X_ERROR_NONE && data_ready==1)
-    {
-      Status = VL53L0X_GetRangingMeasurementData(&distance_sensor,
-        &RangingMeasurementData);
-      if(Status == VL53L0X_ERROR_NONE){
-        if(RangingMeasurementData.RangeStatus == 0)
-        {
-          range_mm = RangingMeasurementData.RangeMilliMeter;
-        }
-        Status = VL53L0X_ClearInterruptMask(&distance_sensor, VL53L0X_REG_SYSTEM_INTERRUPT_GPIO_NEW_SAMPLE_READY);
-      }
-    }
-  }
-  else{
-    return VL53L0X_ERROR_CONTROL_INTERFACE;
-  }
-  return Status;
-}
 /* USER CODE END 0 */
 
 /**
@@ -206,25 +143,21 @@ int main(void)
   UartMsg_Init(&stlink, &huart3);
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2);
-  distance_sensor.I2cDevAddr = 0x52;
-  distance_sensor_init_status = sensor_init();
-  
   /* USER CODE END 2 */
+
+  /* Init scheduler */
+  osKernelInitialize();  /* Call init function for freertos objects (in cmsis_os2.c) */
+  MX_FREERTOS_Init();
+
+  /* Start scheduler */
+  osKernelStart();
+
+  /* We should never get here as control is now taken by the scheduler */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    if(UartMsg_Read(&stlink, text, sizeof(text)))
-    {
-      Set_Motor_Speed(&htim3, &motor_left, text);
-      Set_Motor_Speed(&htim3, &motor_right, text);
-    }
-    ranging_status = continuous_measure();
-    // if(UartMsg_Read(&esp, text, sizeof(text)))
-    // {
-    //   UartMsg_Send(&stlink, text);
-    // }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -320,6 +253,28 @@ void MPU_Config(void)
   /* Enables the MPU */
   HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
 
+}
+
+/**
+  * @brief  Period elapsed callback in non blocking mode
+  * @note   This function is called  when TIM6 interrupt took place, inside
+  * HAL_TIM_IRQHandler(). It makes a direct call to HAL_IncTick() to increment
+  * a global variable "uwTick" used as application time base.
+  * @param  htim : TIM handle
+  * @retval None
+  */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  /* USER CODE BEGIN Callback 0 */
+
+  /* USER CODE END Callback 0 */
+  if (htim->Instance == TIM6)
+  {
+    HAL_IncTick();
+  }
+  /* USER CODE BEGIN Callback 1 */
+
+  /* USER CODE END Callback 1 */
 }
 
 /**
