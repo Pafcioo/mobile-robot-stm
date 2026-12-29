@@ -1,6 +1,6 @@
 #include "distance_sensor.h"
 
-int32_t offset_um;
+#define SENSOR_OFFSET_UM (-11000)
 
 VL53L0X_Error sensor_init(DistanceSensor* sensor)
 {
@@ -30,8 +30,7 @@ VL53L0X_Error sensor_init(DistanceSensor* sensor)
   }
   if(Status == VL53L0X_ERROR_NONE)
   {
-    FixPoint1616_t cal_dist = (100 * 65536);
-    Status = VL53L0X_PerformOffsetCalibration(&sensor->distance_sensor, cal_dist, &offset_um);
+    Status = VL53L0X_SetOffsetCalibrationDataMicroMeter(&sensor->distance_sensor, SENSOR_OFFSET_UM);
   }
   if(Status == VL53L0X_ERROR_NONE)
   {
