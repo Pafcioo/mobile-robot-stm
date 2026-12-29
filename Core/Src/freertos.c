@@ -29,6 +29,7 @@
 #include "uart_msg.h"
 #include "tim.h"
 #include "distance_sensor.h"
+#include "filter.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -53,6 +54,8 @@ extern UartMsg stlink;
 extern Motor motor_left;
 extern Motor motor_right;
 DistanceSensor sensor;
+Filter iir_filter;
+uint16_t filtered_meas;
 /* USER CODE END Variables */
 /* Definitions for LED1Task */
 osThreadId_t LED1TaskHandle;
@@ -82,6 +85,18 @@ const osThreadAttr_t SensorTask_attributes = {
   .stack_size = 1024 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
+/* Definitions for ControllerTask */
+osThreadId_t ControllerTaskHandle;
+const osThreadAttr_t ControllerTask_attributes = {
+  .name = "ControllerTask",
+  .stack_size = 256 * 4,
+  .priority = (osPriority_t) osPriorityAboveNormal,
+};
+/* Definitions for myQueue01 */
+osMessageQueueId_t myQueue01Handle;
+const osMessageQueueAttr_t myQueue01_attributes = {
+  .name = "myQueue01"
+};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -92,6 +107,7 @@ void StartDefaultTask(void *argument);
 void StartTask02(void *argument);
 void StartTask03(void *argument);
 void StartTask04(void *argument);
+void StartTask05(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -117,6 +133,10 @@ void MX_FREERTOS_Init(void) {
   /* start timers, add new ones, ... */
   /* USER CODE END RTOS_TIMERS */
 
+  /* Create the queue(s) */
+  /* creation of myQueue01 */
+  myQueue01Handle = osMessageQueueNew (1, sizeof(uint16_t), &myQueue01_attributes);
+
   /* USER CODE BEGIN RTOS_QUEUES */
   /* add queues, ... */
   /* USER CODE END RTOS_QUEUES */
@@ -133,6 +153,9 @@ void MX_FREERTOS_Init(void) {
 
   /* creation of SensorTask */
   SensorTaskHandle = osThreadNew(StartTask04, NULL, &SensorTask_attributes);
+
+  /* creation of ControllerTask */
+  ControllerTaskHandle = osThreadNew(StartTask05, NULL, &ControllerTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
@@ -222,13 +245,50 @@ void StartTask04(void *argument)
     osDelay(1000);
     sensor_init(&sensor);
   }
+  filter_init(&iir_filter);
   /* Infinite loop */
   for(;;)
   {
-    continuous_measure(&sensor);
+    sensor.ranging_status = continuous_measure(&sensor);
+    if(sensor.new_data)
+    {
+      filtered_meas = update_meas(&iir_filter, sensor.range_mm);
+      osMessageQueuePut(myQueue01Handle, &filtered_meas, 0, 0);
+    }
     osDelay(10);
   }
   /* USER CODE END StartTask04 */
+}
+
+/* USER CODE BEGIN Header_StartTask05 */
+/**
+* @brief Function implementing the ControllerTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_StartTask05 */
+void StartTask05(void *argument)
+{
+  /* USER CODE BEGIN StartTask05 */
+  /* Infinite loop */
+  for(;;)
+  {
+    uint16_t range_mm;
+    if(osMessageQueueGet(myQueue01Handle, &range_mm, NULL, 200) == osOK)
+    {
+      if(range_mm > 200)
+      {
+        HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_RESET);
+      }
+      else{
+        HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
+      }
+    }
+    else{
+      HAL_GPIO_TogglePin(LD3_GPIO_Port, LD3_Pin);
+    }
+  }
+  /* USER CODE END StartTask05 */
 }
 
 /* Private application code --------------------------------------------------*/

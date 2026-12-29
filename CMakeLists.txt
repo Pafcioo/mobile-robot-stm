@@ -40,6 +40,7 @@ add_subdirectory(cmake/stm32cubemx)
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined library search paths
+    "C:/Users/pawel/STM32Cube/Repository/Packs/ARM/CMSIS/5.7.0/CMSIS/DSP/Lib/GCC"
 )
 
 # Add sources to executable
@@ -67,12 +68,15 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Drivers/VL53L0X/Inc/vl53l0x_types.h
     Drivers/VL53L0X/Src/vl53l0x_platform.c
     Core/Src/distance_sensor.c
+    Core/Src/filter.c
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
     Drivers/VL53L0X/Inc
+    Drivers/CMSIS/DSP/Include
+    Drivers/CMSIS/Core/Include
 )
 
 # Add project symbols (macros)
@@ -86,6 +90,8 @@ list(REMOVE_ITEM CMAKE_C_IMPLICIT_LINK_LIBRARIES ob)
 # Add linked libraries
 target_link_libraries(${CMAKE_PROJECT_NAME}
     stm32cubemx
+    arm_cortexM7lfsp_math
+    m
     # Add user defined libraries
 )
 

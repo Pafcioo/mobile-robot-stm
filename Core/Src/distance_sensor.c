@@ -1,5 +1,7 @@
 #include "distance_sensor.h"
 
+int32_t offset_um;
+
 VL53L0X_Error sensor_init(DistanceSensor* sensor)
 {
   VL53L0X_Error Status = VL53L0X_ERROR_NONE;
@@ -28,6 +30,11 @@ VL53L0X_Error sensor_init(DistanceSensor* sensor)
   }
   if(Status == VL53L0X_ERROR_NONE)
   {
+    FixPoint1616_t cal_dist = (100 * 65536);
+    Status = VL53L0X_PerformOffsetCalibration(&sensor->distance_sensor, cal_dist, &offset_um);
+  }
+  if(Status == VL53L0X_ERROR_NONE)
+  {
     Status = VL53L0X_SetDeviceMode(&sensor->distance_sensor, VL53L0X_DEVICEMODE_CONTINUOUS_RANGING);
   }
   if(Status == VL53L0X_ERROR_NONE)
@@ -41,6 +48,7 @@ VL53L0X_Error sensor_init(DistanceSensor* sensor)
 VL53L0X_Error continuous_measure(DistanceSensor* sensor)
 {
   VL53L0X_Error Status = VL53L0X_ERROR_NONE;
+  sensor->new_data = false;
   if(sensor->distance_sensor_init_status == VL53L0X_ERROR_NONE)
   {
     uint8_t data_ready = 0;
@@ -52,6 +60,7 @@ VL53L0X_Error continuous_measure(DistanceSensor* sensor)
       if(Status == VL53L0X_ERROR_NONE){
         if(sensor->ranging_measurement_data.RangeStatus == 0)
         {
+          sensor->new_data = true;
           sensor->range_mm = sensor->ranging_measurement_data.RangeMilliMeter;
         }
         Status = VL53L0X_ClearInterruptMask(&sensor->distance_sensor, VL53L0X_REG_SYSTEM_INTERRUPT_GPIO_NEW_SAMPLE_READY);
