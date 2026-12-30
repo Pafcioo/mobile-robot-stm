@@ -5,3 +5,5 @@ mx.scratch
 .settings
 logs
 .venv
+slprj
+*.slx.autosave
