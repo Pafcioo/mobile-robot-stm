@@ -2,19 +2,15 @@ import json
 import threading
 import time
 from datetime import datetime
+from pathlib import Path
 import serial
 
-PORT = "COM6"
+PORT = "COM3"
 BAUDRATE = 115200
 
 # (value, time[s])
-PWM_SEQUENCE = [
-    (0.0, 2.0),
-    (30.0, 3.0),
-    (60.0, 3.0),
-    (30.0, 3.0),
-]
-NUM_CYCLES = 0       # 0 = infinite loop; 3 = end after 3 cycles etc.
+PWM_SEQUENCE = [(0, 2.0), (8, 1.5), (0, 1.0), (-8, 1.5), (0, 1.0)]
+NUM_CYCLES = 3      # 0 = infinite loop; 3 = end after 3 cycles etc.
 
 
 def format_pwm_command(pwm: float) -> str:
@@ -22,10 +18,12 @@ def format_pwm_command(pwm: float) -> str:
 
 
 def save_to_json(samples: list) -> str:
-    filename = f"log_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+    log_dir = Path(__file__).resolve().parent / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    filename = log_dir / f"log_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
     with open(filename, "w", encoding="utf-8") as f:
         json.dump(samples, f, indent=2, ensure_ascii=False)
-    return filename
+    return str(filename)
 
 
 def main():

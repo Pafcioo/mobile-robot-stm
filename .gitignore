@@ -3,3 +3,5 @@ mx.scratch
 !.settings
 .vscode
 .settings
+logs
+.venv

@@ -31,6 +31,7 @@
 #include "uart_msg.h"
 #include "motor.h"
 #include "distance_sensor.h"
+#include "logger.h"
 #include <stdio.h>
 /* USER CODE END Includes */
 
@@ -54,7 +55,6 @@
 /* USER CODE BEGIN PV */
 UartMsg esp;
 UartMsg stlink;
-
 Motor motor_left = {
     .PWMvalue_motor_debug = 0,
     .PWMValue_motor = 0.0f,
@@ -72,6 +72,7 @@ Motor motor_right = {
     .pwm_min = 29.0f
     // .pwm_min = 0.0f
 };
+Logger log_distance;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -147,6 +148,7 @@ int main(void)
   UartMsg_Init(&stlink, &huart3);
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2);
+  logger_init(&log_distance, &huart3);
   /* USER CODE END 2 */
 
   /* Init scheduler */

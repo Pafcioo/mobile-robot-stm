@@ -31,6 +31,7 @@
 #include "distance_sensor.h"
 #include "filter.h"
 #include "math.h"
+#include "logger.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -54,6 +55,7 @@ extern UartMsg esp;
 extern UartMsg stlink;
 extern Motor motor_left;
 extern Motor motor_right;
+extern Logger log_distance;
 DistanceSensor sensor;
 Filter iir_filter;
 uint16_t filtered_meas;
@@ -293,6 +295,7 @@ void StartTask04(void *argument)
     last = now;
     if(sensor.new_data)
     {
+      logger_send_value(&log_distance, sensor.range_mm);
       filtered_meas = update_meas(&iir_filter, sensor.range_mm);
       osMessageQueuePut(myQueue01Handle, &filtered_meas, 0, 0);
       no_new_meas_ctn = 0;
