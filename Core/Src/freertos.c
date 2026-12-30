@@ -250,6 +250,13 @@ void StartTask03(void *argument)
       {
         osMessageQueuePut(MotorCmdQueueHandle, &cmd, 0, 0);
       }
+      else if(Parse_Mode(text, &cmd.mode))
+      {
+        /* New mode always starts from standstill, until the next PWM= */
+        cmd.left = 0.0f;
+        cmd.right = 0.0f;
+        osMessageQueuePut(MotorCmdQueueHandle, &cmd, 0, 0);
+      }
     }
     osDelay(10);
   }
@@ -308,12 +315,37 @@ void StartTask04(void *argument)
 void StartTask05(void *argument)
 {
   /* USER CODE BEGIN StartTask05 */
-  MotorCommand cmd = {0};
+  MotorCommand cmd = {0};               /* starts in MODE_MANUAL, stopped */
+  DriveMode active_mode = MODE_MANUAL;
   /* Infinite loop */
   for(;;)
   {
     uint16_t range_mm;
-    osMessageQueueGet(MotorCmdQueueHandle, &cmd, NULL, 0);
+    /* Take all waiting commands, only the newest one counts */
+    while(osMessageQueueGet(MotorCmdQueueHandle, &cmd, NULL, 0) == osOK)
+    {
+    }
+
+    if(cmd.mode != active_mode)
+    {
+      /* Stop now, AUTO may wait up to 200 ms for its first measurement */
+      active_mode = cmd.mode;
+      Set_Motor_PWM(&htim3, &motor_left, 0.0f);
+      Set_Motor_PWM(&htim3, &motor_right, 0.0f);
+    }
+
+    if(active_mode == MODE_MANUAL)
+    {
+      /* Manual drive: the distance sensor does not stop the robot here */
+      Set_Motor_PWM(&htim3, &motor_left, cmd.left);
+      Set_Motor_PWM(&htim3, &motor_right, cmd.right);
+      /* Drop measurements, so AUTO does not start from an old one */
+      osMessageQueueReset(myQueue01Handle);
+      osDelay(10);
+      continue;
+    }
+
+    /* MODE_AUTO: P controller */
     if(osMessageQueueGet(myQueue01Handle, &range_mm, NULL, 200) == osOK)
     {
       error = (float)(range_mm - ref_mm);

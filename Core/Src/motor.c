@@ -1,4 +1,5 @@
 #include "motor.h"
+#include <string.h>
 
 void Set_Motor_PWM(TIM_HandleTypeDef* htim, Motor* motor, float PWM_value)
 {
@@ -72,4 +73,21 @@ bool Parse_PWM(const char* text, MotorCommand* cmd)
     cmd->left = a;
     cmd->right = b;
     return true;
+}
+
+bool Parse_Mode(const char* text, DriveMode* mode)
+{
+    if (text == NULL || mode == NULL) return false;
+
+    if (strcmp(text, "MODE=MANUAL") == 0)
+    {
+        *mode = MODE_MANUAL;
+        return true;
+    }
+    if (strcmp(text, "MODE=AUTO") == 0)
+    {
+        *mode = MODE_AUTO;
+        return true;
+    }
+    return false;
 }
