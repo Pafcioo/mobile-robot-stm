@@ -58,7 +58,7 @@ UartMsg stlink;
 Motor motor_left = {
     .PWMvalue_motor_debug = 0,
     .PWMValue_motor = 0.0f,
-    .PWMChannel_motor = TIM_CHANNEL_1,
+    .PWMChannel_motor = TIM_CHANNEL_2,
     .PWM_timeout = 100,
     .pwm_min = 26.0f
     // .pwm_min = 0.0f
@@ -67,9 +67,9 @@ Motor motor_left = {
 Motor motor_right = {
     .PWMvalue_motor_debug = 0,
     .PWMValue_motor = 0.0f,
-    .PWMChannel_motor = TIM_CHANNEL_2,
+    .PWMChannel_motor = TIM_CHANNEL_1,
     .PWM_timeout = 100,
-    .pwm_min = 35.0f
+    .pwm_min = 29.0f
     // .pwm_min = 0.0f
 };
 /* USER CODE END PV */
