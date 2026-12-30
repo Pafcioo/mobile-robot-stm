@@ -10,6 +10,7 @@ typedef struct{
     VL53L0X_Error distance_sensor_init_status;
     uint16_t range_mm;
     bool new_data;
+    uint8_t errors;
     VL53L0X_Error ranging_status;
     VL53L0X_RangingMeasurementData_t ranging_measurement_data;
 } DistanceSensor;

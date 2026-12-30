@@ -30,6 +30,7 @@
 #include "tim.h"
 #include "distance_sensor.h"
 #include "filter.h"
+#include "math.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -39,7 +40,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+#define FLAG_SAMPLE 0x01
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -56,6 +57,11 @@ extern Motor motor_right;
 DistanceSensor sensor;
 Filter iir_filter;
 uint16_t filtered_meas;
+
+volatile uint32_t dt_ms;
+
+uint16_t ref_mm = 250;
+float kp = 0.1f, error = 0.0f, u = 0.0f;
 /* USER CODE END Variables */
 /* Definitions for LED1Task */
 osThreadId_t LED1TaskHandle;
@@ -97,6 +103,16 @@ osMessageQueueId_t myQueue01Handle;
 const osMessageQueueAttr_t myQueue01_attributes = {
   .name = "myQueue01"
 };
+/* Definitions for MotorCmdQueue */
+osMessageQueueId_t MotorCmdQueueHandle;
+const osMessageQueueAttr_t MotorCmdQueue_attributes = {
+  .name = "MotorCmdQueue"
+};
+/* Definitions for sampling_sensor */
+osTimerId_t sampling_sensorHandle;
+const osTimerAttr_t sampling_sensor_attributes = {
+  .name = "sampling_sensor"
+};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -108,6 +124,7 @@ void StartTask02(void *argument);
 void StartTask03(void *argument);
 void StartTask04(void *argument);
 void StartTask05(void *argument);
+void SensorTimerCallback(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -129,6 +146,10 @@ void MX_FREERTOS_Init(void) {
   /* add semaphores, ... */
   /* USER CODE END RTOS_SEMAPHORES */
 
+  /* Create the timer(s) */
+  /* creation of sampling_sensor */
+  sampling_sensorHandle = osTimerNew(SensorTimerCallback, osTimerPeriodic, NULL, &sampling_sensor_attributes);
+
   /* USER CODE BEGIN RTOS_TIMERS */
   /* start timers, add new ones, ... */
   /* USER CODE END RTOS_TIMERS */
@@ -136,6 +157,9 @@ void MX_FREERTOS_Init(void) {
   /* Create the queue(s) */
   /* creation of myQueue01 */
   myQueue01Handle = osMessageQueueNew (1, sizeof(uint16_t), &myQueue01_attributes);
+
+  /* creation of MotorCmdQueue */
+  MotorCmdQueueHandle = osMessageQueueNew (8, sizeof(MotorCommand), &MotorCmdQueue_attributes);
 
   /* USER CODE BEGIN RTOS_QUEUES */
   /* add queues, ... */
@@ -216,13 +240,16 @@ void StartTask03(void *argument)
 {
   /* USER CODE BEGIN StartTask03 */
   char text[UART_MSG_MAX_LEN+1];
+  MotorCommand cmd = {0};
   /* Infinite loop */
   for(;;)
   {
     if(UartMsg_Read(&stlink, text, sizeof(text)))
     {
-      Set_Motor_Speed(&htim3, &motor_left, text);
-      Set_Motor_Speed(&htim3, &motor_right, text);
+      if(Parse_PWM(text, &cmd))
+      {
+        osMessageQueuePut(MotorCmdQueueHandle, &cmd, 0, 0);
+      }
     }
     osDelay(10);
   }
@@ -246,16 +273,27 @@ void StartTask04(void *argument)
     sensor_init(&sensor);
   }
   filter_init(&iir_filter);
+  uint32_t last = 0;
+  osTimerStart(sampling_sensorHandle, 50);
+  uint8_t no_new_meas_ctn = 0;
   /* Infinite loop */
   for(;;)
   {
+    osThreadFlagsWait(FLAG_SAMPLE, osFlagsWaitAny, osWaitForever);
     sensor.ranging_status = continuous_measure(&sensor);
+    uint32_t now = HAL_GetTick();
+    dt_ms = now - last;
+    last = now;
     if(sensor.new_data)
     {
       filtered_meas = update_meas(&iir_filter, sensor.range_mm);
       osMessageQueuePut(myQueue01Handle, &filtered_meas, 0, 0);
+      no_new_meas_ctn = 0;
     }
-    osDelay(10);
+    else{
+      if(no_new_meas_ctn < 4) no_new_meas_ctn++;
+      if(no_new_meas_ctn == 4) iir_filter.first_meas = true;
+    }
   }
   /* USER CODE END StartTask04 */
 }
@@ -270,25 +308,43 @@ void StartTask04(void *argument)
 void StartTask05(void *argument)
 {
   /* USER CODE BEGIN StartTask05 */
+  MotorCommand cmd = {0};
   /* Infinite loop */
   for(;;)
   {
     uint16_t range_mm;
+    osMessageQueueGet(MotorCmdQueueHandle, &cmd, NULL, 0);
     if(osMessageQueueGet(myQueue01Handle, &range_mm, NULL, 200) == osOK)
     {
-      if(range_mm > 200)
+      error = (float)(range_mm - ref_mm);
+      if(fabsf(error) < 10.0f)
       {
-        HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_RESET);
+        u = 0;
       }
       else{
-        HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
+        u = kp * error;
       }
+      float max_pwm = fabsf(cmd.left);
+      if(u > max_pwm) u = max_pwm;
+      if(u < -max_pwm) u = -max_pwm;
+      Set_Motor_PWM(&htim3, &motor_left, u);
+      Set_Motor_PWM(&htim3, &motor_right, u);
     }
     else{
       HAL_GPIO_TogglePin(LD3_GPIO_Port, LD3_Pin);
+      Set_Motor_PWM(&htim3, &motor_left, 0.0f);
+      Set_Motor_PWM(&htim3, &motor_right, 0.0f);
     }
   }
   /* USER CODE END StartTask05 */
+}
+
+/* SensorTimerCallback function */
+void SensorTimerCallback(void *argument)
+{
+  /* USER CODE BEGIN SensorTimerCallback */
+  osThreadFlagsSet(SensorTaskHandle, FLAG_SAMPLE);
+  /* USER CODE END SensorTimerCallback */
 }
 
 /* Private application code --------------------------------------------------*/

@@ -40,7 +40,7 @@ add_subdirectory(cmake/stm32cubemx)
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined library search paths
-    "C:/Users/pzawa/STM32Cube/Repository/Packs/ARM/CMSIS/5.7.0/CMSIS/DSP/Lib/GCC"
+    "C:/Users/pawel/STM32Cube/Repository/Packs/ARM/CMSIS/5.7.0/CMSIS/DSP/Lib/GCC"
 )
 
 # Add sources to executable

@@ -13,6 +13,7 @@ VL53L0X_Error sensor_init(DistanceSensor* sensor)
   sensor->distance_sensor_init_status = VL53L0X_ERROR_UNDEFINED;
   sensor->ranging_status = VL53L0X_ERROR_UNDEFINED;
   sensor->range_mm = 0;
+  sensor->errors = 0;
   Status = VL53L0X_DataInit(&sensor->distance_sensor);
   if(Status == VL53L0X_ERROR_NONE)
   {
@@ -34,7 +35,7 @@ VL53L0X_Error sensor_init(DistanceSensor* sensor)
   }
   if(Status == VL53L0X_ERROR_NONE)
   {
-    Status = VL53L0X_SetDeviceMode(&sensor->distance_sensor, VL53L0X_DEVICEMODE_CONTINUOUS_RANGING);
+    Status = VL53L0X_SetDeviceMode(&sensor->distance_sensor, VL53L0X_DEVICEMODE_SINGLE_RANGING);
   }
   if(Status == VL53L0X_ERROR_NONE)
   {
@@ -52,21 +53,38 @@ VL53L0X_Error continuous_measure(DistanceSensor* sensor)
   {
     uint8_t data_ready = 0;
     Status = VL53L0X_GetMeasurementDataReady(&sensor->distance_sensor, &data_ready);
-    if(Status == VL53L0X_ERROR_NONE && data_ready==1)
+    if(Status == VL53L0X_ERROR_NONE)
     {
-      Status = VL53L0X_GetRangingMeasurementData(&sensor->distance_sensor,
-        &sensor->ranging_measurement_data);
-      if(Status == VL53L0X_ERROR_NONE){
-        if(sensor->ranging_measurement_data.RangeStatus == 0)
-        {
-          sensor->new_data = true;
-          sensor->range_mm = sensor->ranging_measurement_data.RangeMilliMeter;
+      if(data_ready == 1)
+      {
+        Status = VL53L0X_GetRangingMeasurementData(&sensor->distance_sensor, &sensor->ranging_measurement_data);
+        if(Status == VL53L0X_ERROR_NONE){
+          if(sensor->ranging_measurement_data.RangeStatus == 0)
+          {
+            sensor->new_data = true;
+            sensor->range_mm = sensor->ranging_measurement_data.RangeMilliMeter;
+          }
+          Status = VL53L0X_ClearInterruptMask(&sensor->distance_sensor, VL53L0X_REG_SYSTEM_INTERRUPT_GPIO_NEW_SAMPLE_READY);
+          sensor->errors = 0;
         }
-        Status = VL53L0X_ClearInterruptMask(&sensor->distance_sensor, VL53L0X_REG_SYSTEM_INTERRUPT_GPIO_NEW_SAMPLE_READY);
+        VL53L0X_Error start_meas_status = VL53L0X_StartMeasurement(&sensor->distance_sensor);
       }
+      else{
+        sensor->errors++;
+      }
+    }
+    else{
+      sensor->errors++;
+      VL53L0X_Error start_meas_status = VL53L0X_StartMeasurement(&sensor->distance_sensor);
+    }
+    if(sensor->errors>=5)
+    {
+      sensor_init(sensor);
+      sensor->errors = 0;
     }
   }
   else{
+    sensor_init(sensor);
     return VL53L0X_ERROR_CONTROL_INTERFACE;
   }
   return Status;

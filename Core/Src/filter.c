@@ -1,6 +1,6 @@
 #include "filter.h"
 
-static const float32_t iir_coeffs[5] = {0.34f, 0.0f, 0.0f, 0.66f, 0.0f};
+static const float32_t iir_coeffs[5] = {0.46f, 0.0f, 0.0f, 0.54f, 0.0f};
 
 void filter_init(Filter* filter)
 {
