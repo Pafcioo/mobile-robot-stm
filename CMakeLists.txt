@@ -47,6 +47,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
     Core/Src/uart_msg.c
     Core/Src/motor.c
+    Core/Src/logger.c
     Drivers/VL53L0X/Src/vl53l0x_api.c
     Drivers/VL53L0X/Src/vl53l0x_api_calibration.c
     Drivers/VL53L0X/Src/vl53l0x_api_core.c
