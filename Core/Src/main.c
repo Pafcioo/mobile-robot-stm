@@ -215,9 +215,6 @@ int main(void)
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2);
   distance_sensor.I2cDevAddr = 0x52;
   distance_sensor_init_status = sensor_init();
-  logger_init(&logger_range, &huart3);
-  __HAL_TIM_CLEAR_FLAG(&htim7, TIM_FLAG_UPDATE);
-  HAL_TIM_Base_Start_IT(&htim7);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -230,10 +227,6 @@ int main(void)
       Set_Motor_Speed(&htim3, &motor_right, text);
     }
     ranging_status = continuous_measure();
-    if (logger_range.is_ready) {
-      logger_range.is_ready = false;
-      logger_send_value(&logger_range, (const uint32_t)range_mm);
-    }
     // if(UartMsg_Read(&esp, text, sizeof(text)))
     // {
     //   UartMsg_Send(&stlink, text);
@@ -303,13 +296,7 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
-void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
-{
-  if (htim->Instance == TIM7 && ranging_status == VL53L0X_ERROR_NONE)
-  {
-    logger_range.is_ready = true;
-  }
-}
+
 /* USER CODE END 4 */
 
  /* MPU Configuration */
