@@ -35,6 +35,8 @@ def main():
 
     with serial.Serial(PORT, BAUDRATE, timeout=0.1) as ser:
         ser.reset_input_buffer()
+        ser.write(b"LOG=1\n")
+        time.sleep(0.1)  # Let the STM32 start sending
         ser.readline()  # Discard first, possibly broken, line
 
         start_time = time.monotonic()
@@ -108,6 +110,7 @@ def main():
             try:
                 if ser.is_open:
                     ser.write(format_pwm_command(0).encode("utf-8"))
+                    ser.write(b"LOG=0\n")
             except serial.SerialException:
                 pass
 

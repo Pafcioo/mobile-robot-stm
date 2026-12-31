@@ -7,10 +7,38 @@ void logger_init(Logger *self, UART_HandleTypeDef *huart) {
     }
     self->huart = huart;
     self->is_ready = false;
+    self->enabled = false;
+}
+
+void logger_set_enabled(Logger *self, bool enabled) {
+    if (self == NULL) {
+        return;
+    }
+    self->enabled = enabled;
+}
+
+bool Parse_Log(const char *text, bool *enabled) {
+    if (text == NULL || enabled == NULL) {
+        return false;
+    }
+
+    if (strcmp(text, "LOG=1") == 0) {
+        *enabled = true;
+        return true;
+    }
+    if (strcmp(text, "LOG=0") == 0) {
+        *enabled = false;
+        return true;
+    }
+    return false;
 }
 
 bool logger_send_value(Logger *self, uint32_t value) {
     if (self == NULL || self->huart == NULL) {
+        return false;
+    }
+
+    if (!self->enabled) {
         return false;
     }
 
