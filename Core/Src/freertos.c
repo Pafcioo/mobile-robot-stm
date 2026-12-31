@@ -127,9 +127,7 @@ const osTimerAttr_t sampling_sensor_attributes = {
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
-static bool Read_Line(UartMsg *port, char *text, size_t size);
-static void Send_Reply(UartMsg *port, const char *text);
-static void Handle_Line(UartMsg *port, const char *text, MotorCommand *cmd);
+static void Handle_Line(const char *text, MotorCommand *cmd);
 /* USER CODE END FunctionPrototypes */
 
 void StartDefaultTask(void *argument);
@@ -253,12 +251,19 @@ void StartTask03(void *argument)
 {
   /* USER CODE BEGIN StartTask03 */
   char text[UART_MSG_MAX_LEN+1];
+  UartMsg *ports[] = {&esp, &stlink};
   MotorCommand cmd = {0};               /* shared by both ports, the newest command wins */
   /* Infinite loop */
   for(;;)
   {
-    if(Read_Line(&esp, text, sizeof(text))) Handle_Line(&esp, text, &cmd);
-    if(Read_Line(&stlink, text, sizeof(text))) Handle_Line(&stlink, text, &cmd);
+    for(int i = 0; i < 2; i++)
+    {
+      /* The UART interrupt also changes queue_count, so block it while reading */
+      taskENTER_CRITICAL();
+      bool received = UartMsg_Read(ports[i], text, sizeof(text));
+      taskEXIT_CRITICAL();
+      if(received) Handle_Line(text, &cmd);
+    }
     osDelay(10);
   }
   /* USER CODE END StartTask03 */
@@ -294,10 +299,7 @@ void StartTask04(void *argument)
     last = now;
     if(sensor.new_data)
     {
-      /* UARTTask also sends on this UART, do not let it in halfway through */
-      osKernelLock();
       logger_send_value(&log_distance, sensor.range_mm);
-      osKernelUnlock();
       filtered_meas = update_meas(&iir_filter, sensor.range_mm);
       osMessageQueuePut(myQueue01Handle, &filtered_meas, 0, 0);
       no_new_meas_ctn = 0;
@@ -390,68 +392,26 @@ void SensorTimerCallback(void *argument)
 /* Private application code --------------------------------------------------*/
 /* USER CODE BEGIN Application */
 
-/* UartMsg_Read and the UART interrupt both change queue_count, so block the interrupt */
-static bool Read_Line(UartMsg *port, char *text, size_t size)
+/* Executes one received line, the same way for both ports. Unknown lines are ignored. */
+static void Handle_Line(const char *text, MotorCommand *cmd)
 {
-  taskENTER_CRITICAL();
-  bool received = UartMsg_Read(port, text, size);
-  taskEXIT_CRITICAL();
-  return received;
-}
-
-/* Waits up to 20 ms (200 characters take 17.4 ms) for the previous transmission,
-   then starts sending in the background. If the UART is still busy, the reply is lost. */
-static void Send_Reply(UartMsg *port, const char *text)
-{
-  for(int i = 0; i < 20; i++)
-  {
-    if(!port->tx_busy && port->huart->gState == HAL_UART_STATE_READY) break;
-    osDelay(1);
-  }
-  if(port->huart->gState == HAL_UART_STATE_READY) UartMsg_Send(port, text);
-}
-
-/* Executes one line and replies on the port it came from. Called only by UARTTask. */
-static void Handle_Line(UartMsg *port, const char *text, MotorCommand *cmd)
-{
-  static char reply[UART_MSG_MAX_LEN+1];   /* static: saves the task stack; snprintf cuts too long replies */
-  static uint32_t test_count = 0;          /* TEST lines since reset */
   bool log_enabled;
-  bool ok = false;
-
-  /* Connectivity test, does not touch the motors */
-  if(strcmp(text, "TEST") == 0)
-  {
-    test_count++;
-    snprintf(reply, sizeof(reply), "STM32 OK %lu", (unsigned long)test_count);
-    Send_Reply(port, reply);
-    return;
-  }
-  if(strncmp(text, "TEST=", 5) == 0)
-  {
-    snprintf(reply, sizeof(reply), "STM32 ECHO %s", text + 5);
-    Send_Reply(port, reply);
-    return;
-  }
 
   if(Parse_PWM(text, cmd))
   {
-    ok = osMessageQueuePut(MotorCmdQueueHandle, cmd, 0, 0) == osOK;
+    osMessageQueuePut(MotorCmdQueueHandle, cmd, 0, 0);
   }
   else if(Parse_Mode(text, &cmd->mode))
   {
     /* New mode always starts from standstill, until the next PWM= */
     cmd->left = 0.0f;
     cmd->right = 0.0f;
-    ok = osMessageQueuePut(MotorCmdQueueHandle, cmd, 0, 0) == osOK;
+    osMessageQueuePut(MotorCmdQueueHandle, cmd, 0, 0);
   }
   else if(Parse_Log(text, &log_enabled))
   {
     logger_set_enabled(&log_distance, log_enabled);
-    ok = true;
   }
-  snprintf(reply, sizeof(reply), "%s %s", ok ? "OK" : "ERR", text);
-  Send_Reply(port, reply);
 }
 
 /* USER CODE END Application */
