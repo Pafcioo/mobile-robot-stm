@@ -59,7 +59,7 @@ Motor motor_left = {
     .PWMValue_motor = 0.0f,
     .PWMChannel_motor = TIM_CHANNEL_2,
     .PWM_timeout = 100,
-    .pwm_min = 26.0f
+    .pwm_min = 30.0f
     // .pwm_min = 0.0f
 };
 
@@ -68,7 +68,7 @@ Motor motor_right = {
     .PWMValue_motor = 0.0f,
     .PWMChannel_motor = TIM_CHANNEL_1,
     .PWM_timeout = 100,
-    .pwm_min = 29.0f
+    .pwm_min = 30.0f
     // .pwm_min = 0.0f
 };
 Logger log_distance;

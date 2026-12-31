@@ -70,6 +70,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Src/distance_sensor.c
     Core/Src/filter.c
     Core/Src/logger.c
+    Core/Src/pid_controller.c
 )
 
 # Add include paths

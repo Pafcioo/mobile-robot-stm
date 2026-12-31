@@ -32,6 +32,7 @@
 #include "filter.h"
 #include "math.h"
 #include "logger.h"
+#include "pid_controller.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -62,8 +63,16 @@ uint16_t filtered_meas;
 
 volatile uint32_t dt_ms;
 
-uint16_t ref_mm = 250;
-float kp = 0.1f, error = 0.0f, u = 0.0f;
+uint16_t ref_mm = 300;
+uint16_t deadzone = 10;
+pid_parameters pid_params = {
+  .dt = 0.05,
+  .Kp = 0.209462568472119f,
+  .Ki = 0.0f,
+  .Kd = 0.0131299638864416f,
+  .N = 2.0468490259246f
+};
+float32_t u;
 /* USER CODE END Variables */
 /* Definitions for LED1Task */
 osThreadId_t LED1TaskHandle;
@@ -313,6 +322,10 @@ void StartTask05(void *argument)
   /* USER CODE BEGIN StartTask05 */
   MotorCommand cmd = {0};               /* starts in MODE_MANUAL, stopped */
   DriveMode active_mode = MODE_MANUAL;
+  pid_controller controller = {
+  .param = pid_params,
+  .first_meas = true
+  };
   /* Infinite loop */
   for(;;)
   {
@@ -326,6 +339,7 @@ void StartTask05(void *argument)
     {
       /* Stop now, AUTO may wait up to 200 ms for its first measurement */
       active_mode = cmd.mode;
+      pid_reset(&controller);
       Set_Motor_PWM(&htim3, &motor_left, 0.0f);
       Set_Motor_PWM(&htim3, &motor_right, 0.0f);
     }
@@ -344,13 +358,10 @@ void StartTask05(void *argument)
     /* MODE_AUTO: P controller */
     if(osMessageQueueGet(myQueue01Handle, &range_mm, NULL, 200) == osOK)
     {
-      error = (float)(range_mm - ref_mm);
-      if(fabsf(error) < 10.0f)
+      u = calculate_discrete_pid(&controller, ref_mm, range_mm);
+      if(fabsf((float)(range_mm - ref_mm)) < deadzone)
       {
         u = 0;
-      }
-      else{
-        u = kp * error;
       }
       float max_pwm = fabsf(cmd.left);
       if(u > max_pwm) u = max_pwm;
@@ -362,6 +373,7 @@ void StartTask05(void *argument)
       HAL_GPIO_TogglePin(LD3_GPIO_Port, LD3_Pin);
       Set_Motor_PWM(&htim3, &motor_left, 0.0f);
       Set_Motor_PWM(&htim3, &motor_right, 0.0f);
+      pid_reset(&controller);
     }
   }
   /* USER CODE END StartTask05 */
