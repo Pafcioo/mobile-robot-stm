@@ -17,7 +17,7 @@ void logger_set_enabled(Logger *self, bool enabled) {
     self->enabled = enabled;
 }
 
-bool Parse_Log(const char *text, bool *enabled) {
+bool parse_log(const char *text, bool *enabled) {
     if (text == NULL || enabled == NULL) {
         return false;
     }

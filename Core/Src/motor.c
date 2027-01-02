@@ -1,7 +1,7 @@
 #include "motor.h"
 #include <string.h>
 
-void Set_Motor_PWM(TIM_HandleTypeDef* htim, Motor* motor, float PWM_value)
+void set_motor_pwm(TIM_HandleTypeDef* htim, Motor* motor, float PWM_value)
 {
     if (PWM_value > 100.0f) PWM_value = 100.0f;
     if (PWM_value < -100.0f) PWM_value = -100.0f;
@@ -49,7 +49,7 @@ void Set_Motor_PWM(TIM_HandleTypeDef* htim, Motor* motor, float PWM_value)
     motor->PWMvalue_motor_debug = (int16_t)__HAL_TIM_GET_COMPARE(htim, motor->PWMChannel_motor);
 }
 
-bool Parse_PWM(const char* text, MotorCommand* cmd)
+bool parse_pwm(const char* text, MotorCommand* cmd)
 {
     float a, b;
     char extra;
@@ -75,7 +75,7 @@ bool Parse_PWM(const char* text, MotorCommand* cmd)
     return true;
 }
 
-bool Parse_Mode(const char* text, DriveMode* mode)
+bool parse_mode(const char* text, DriveMode* mode)
 {
     if (text == NULL || mode == NULL) return false;
 

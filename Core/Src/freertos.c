@@ -252,7 +252,7 @@ void StartTask03(void *argument)
   /* USER CODE BEGIN StartTask03 */
   char text[UART_MSG_MAX_LEN+1];
   UartMsg *ports[] = {&esp, &stlink};
-  MotorCommand cmd = {0};               /* shared by both ports, the newest command wins */
+  MotorCommand cmd = {0};/* shared by both ports, the newest command wins */
   /* Infinite loop */
   for(;;)
   {
@@ -342,15 +342,15 @@ void StartTask05(void *argument)
       /* Stop now, AUTO may wait up to 200 ms for its first measurement */
       active_mode = cmd.mode;
       pid_reset(&controller);
-      Set_Motor_PWM(&htim3, &motor_left, 0.0f);
-      Set_Motor_PWM(&htim3, &motor_right, 0.0f);
+      set_motor_pwm(&htim3, &motor_left, 0.0f);
+      set_motor_pwm(&htim3, &motor_right, 0.0f);
     }
 
     if(active_mode == MODE_MANUAL)
     {
       /* Manual drive: the distance sensor does not stop the robot here */
-      Set_Motor_PWM(&htim3, &motor_left, cmd.left);
-      Set_Motor_PWM(&htim3, &motor_right, cmd.right);
+      set_motor_pwm(&htim3, &motor_left, cmd.left);
+      set_motor_pwm(&htim3, &motor_right, cmd.right);
       /* Drop measurements, so AUTO does not start from an old one */
       osMessageQueueReset(myQueue01Handle);
       osDelay(10);
@@ -368,13 +368,13 @@ void StartTask05(void *argument)
       float max_pwm = fabsf(cmd.left);
       if(u > max_pwm) u = max_pwm;
       if(u < -max_pwm) u = -max_pwm;
-      Set_Motor_PWM(&htim3, &motor_left, u);
-      Set_Motor_PWM(&htim3, &motor_right, u);
+      set_motor_pwm(&htim3, &motor_left, u);
+      set_motor_pwm(&htim3, &motor_right, u);
     }
     else{
       HAL_GPIO_TogglePin(LD3_GPIO_Port, LD3_Pin);
-      Set_Motor_PWM(&htim3, &motor_left, 0.0f);
-      Set_Motor_PWM(&htim3, &motor_right, 0.0f);
+      set_motor_pwm(&htim3, &motor_left, 0.0f);
+      set_motor_pwm(&htim3, &motor_right, 0.0f);
       pid_reset(&controller);
     }
   }
@@ -397,18 +397,18 @@ static void Handle_Line(const char *text, MotorCommand *cmd)
 {
   bool log_enabled;
 
-  if(Parse_PWM(text, cmd))
+  if(parse_pwm(text, cmd))
   {
     osMessageQueuePut(MotorCmdQueueHandle, cmd, 0, 0);
   }
-  else if(Parse_Mode(text, &cmd->mode))
+  else if(parse_mode(text, &cmd->mode))
   {
     /* New mode always starts from standstill, until the next PWM= */
     cmd->left = 0.0f;
     cmd->right = 0.0f;
     osMessageQueuePut(MotorCmdQueueHandle, cmd, 0, 0);
   }
-  else if(Parse_Log(text, &log_enabled))
+  else if(parse_log(text, &log_enabled))
   {
     logger_set_enabled(&log_distance, log_enabled);
   }
