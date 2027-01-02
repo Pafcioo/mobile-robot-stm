@@ -1,59 +1,58 @@
 #include "logger.h"
 #include <stdint.h>
 
-void logger_init(Logger* logger, UART_HandleTypeDef* huart) {
-    if (logger == NULL || logger == NULL) {
+void logger_init(Logger *self, UART_HandleTypeDef *huart) {
+    if (self == NULL) {
         return;
     }
-    memset(logger->data, 0, LOGGER_SIZE*sizeof(logger->data[0]));
-    logger->head = 0;
-    logger->huart = huart; // Initialize UART handle
+    self->huart = huart;
+    self->is_ready = false;
+    self->enabled = false;
 }
 
-void logger_log_data(Logger* logger, const uint32_t dataToLog) {
-    if (logger->head < LOGGER_SIZE) {
-        logger->data[logger->head] = dataToLog;
-        logger->head++;
+void logger_set_enabled(Logger *self, bool enabled) {
+    if (self == NULL) {
+        return;
     }
+    self->enabled = enabled;
 }
 
-static bool uart_send_string(UART_HandleTypeDef *huart, const char *str) {
-    size_t len = strlen(str);
-    return HAL_UART_Transmit(huart, (uint8_t *)str, (uint16_t)len, HAL_MAX_DELAY) == HAL_OK;
-}
-
-bool logger_stream_json(Logger* logger) {
-    if (logger == NULL || logger->huart == NULL) {
+bool parse_log(const char *text, bool *enabled) {
+    if (text == NULL || enabled == NULL) {
         return false;
     }
 
-    if (!uart_send_string(logger->huart, "[\r\n")) {
+    if (strcmp(text, "LOG=1") == 0) {
+        *enabled = true;
+        return true;
+    }
+    if (strcmp(text, "LOG=0") == 0) {
+        *enabled = false;
+        return true;
+    }
+    return false;
+}
+
+bool logger_send_value(Logger *self, uint32_t value) {
+    if (self == NULL || self->huart == NULL) {
         return false;
     }
 
-    char lineBuf[100];
-
-    for (uint32_t i = 0; i < logger->head; i++) {
-        const char *comma = (i + 1 < logger->head) ? "," : "";
-        int len = snprintf(lineBuf, sizeof(lineBuf),
-                           "  {\"Index\": %lu, \"Data\": %lu}%s\r\n",
-                           (unsigned long)i,
-                           (unsigned long)logger->data[i],
-                           comma);
-
-        if (len < 0 || (size_t)len >= sizeof(lineBuf)) {
-            return false;
-        }
-
-        if (HAL_UART_Transmit(logger->huart, (uint8_t *)lineBuf, (uint16_t)len, HAL_MAX_DELAY) != HAL_OK) {
-            return false;
-        }
+    if (!self->enabled) {
+        return false;
     }
 
-    return uart_send_string(logger->huart, "]\r\n");
-}
+    if (self->huart->gState != HAL_UART_STATE_READY) {
+        return false;
+    }
 
-void logger_reset(Logger* logger) {
-    memset(logger->data, 0, LOGGER_SIZE*sizeof(logger->data[0]));
-    logger->head = 0;
+    int len = snprintf(self->tx_buf, sizeof(self->tx_buf), "%lu,%lu\r\n",
+                       (unsigned long)HAL_GetTick(),
+                       (unsigned long)value);
+
+    if (len < 0 || (size_t)len >= sizeof(self->tx_buf)) {
+        return false;
+    }
+
+    return HAL_UART_Transmit_IT(self->huart, (uint8_t *)self->tx_buf, (uint16_t)len) == HAL_OK;
 }

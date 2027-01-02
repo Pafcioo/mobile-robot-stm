@@ -3,3 +3,7 @@ mx.scratch
 !.settings
 .vscode
 .settings
+logs
+.venv
+slprj
+*.slx.autosave
